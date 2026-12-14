@@ -317,7 +317,10 @@ deckCount: deck.length
 imageInput.addEventListener('change', async (e) => {
 const files = Array.from(e.target.files);
 if (files.length === 0) return;
-deck = []; hand = []; myField = []; graveyard = [];
+deck = [];
+hand = [];
+myField = [];
+graveyard = [];
 roomStatus.textContent = "画像処理中...";
 for (const file of files) {
 const compressedDataUrl = await compressImage(file, 300, 0.7);
