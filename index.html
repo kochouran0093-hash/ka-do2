@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>自作写真カードバトル</title>
+    <script src="https://unpkg.com"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+        body {
+            margin: 0;
+            padding: env(safe-area-inset-top) 10px env(safe-area-inset-bottom) 10px;
+            font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: #1e272e;
+            color: white;
+            height: 100dvh;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            overflow: hidden;
+        }
+        .setup-area {
+            background: rgba(0,0,0,0.4);
+            padding: 8px;
+            border-radius: 8px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 12px;
+        }
+        .btn {
+            background: #3498db;
+            color: white;
+            border: none;
+            padding: 6px 10px;
+            border-radius: 5px;
+            font-weight: bold;
+            font-size: 12px;
+            cursor: pointer;
+        }
+        .btn-green { background: #2ecc71; }
+        .btn-orange { background: #e67e22; }
+        .btn:disabled { background: #7f8c8d; opacity: 0.6; }
+        input[type="file"] { display: none; }
+        .room-info { font-weight: bold; color: #f1c40f; }
+        .game-board {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            margin: 6px 0;
+            overflow: hidden;
+        }
+        .field-zone {
+            flex: 1;
+            background: rgba(255,255,255,0.08);
+            border: 2px dashed rgba(255,255,255,0.25);
+            border-radius: 10px;
+            padding: 6px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            align-content: flex-start;
+            position: relative;
+            overflow-y: auto;
+        }
+        .enemy-field {
+            border-color: rgba(231, 76, 60, 0.4);
+            background: rgba(231, 76, 60, 0.05);
+        }
+        .field-label {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: rgba(255,255,255,0.15);
+            font-size: 14px;
+            font-weight: bold;
+            pointer-events: none;
+            text-align: center;
+            width: 90%;
+        }
+        .card {
+            width: 62px;
+            height: 88px;
+            border-radius: 6px;
+            border: 2px solid #fff;
+            background-size: cover;
+            background-position: center;
+            background-color: #333;
+            position: relative;
+            box-shadow: 0 3px 5px rgba(0,0,0,0.4);
+            flex-shrink: 0;
+            transition: transform 0.2s;
+        }
+        .enemy-field .card { border-color: #ff7675; }
+        .card.tapped { transform: rotate(90deg); margin: 0 12px; }
+        .card .damage-btn {
+            position: absolute;
+            top: -6px;
+            right: -6px;
+            background: #e74c3c;
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 22px;
+            height: 22px;
+            font-size: 11px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.5);
+        }
+        .center-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(0,0,0,0.3);
+            padding: 5px 10px;
+            border-radius: 8px;
+            font-size: 12px;
+        }
+        .status-group { display: flex; align-items: center; gap: 8px; }
+        .draw-btn {
+            background: #f1c40f;
+            color: #222;
+            border: none;
+            padding: 8px 14px;
+            border-radius: 5px;
+            font-weight: bold;
+            font-size: 13px;
+        }
+        .mini-card {
+            width: 32px;
+            height: 45px;
+            border-radius: 4px;
+            border: 1px solid #aaa;
+            background-size: cover;
+            background-position: center;
+            background-color: #222;
+        }
+        .hand-zone-container {
+            background: rgba(0,0,0,0.5);
+            border-radius: 10px;
+            padding: 6px 8px;
+        }
+        .hand-title {
+            font-size: 11px;
+            margin-bottom: 4px;
+            color: #bdc3c7;
+        }
+        .hand-zone {
+            display: flex;
+            gap: 8px;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            padding: 4px 0;
+            min-height: 96px;
+            align-items: center;
+        }
+        #zoomModal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.85);
+            z-index: 999;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+        }
+        #zoomModal img {
+            max-width: 85%;
+            max-height: 75%;
+            border-radius: 12px;
+            border: 3px solid white;
+        }
+        #zoomModal p { margin-top: 15px; color: #ccc; font-size: 14px; }
+    </style>
+</head>
+<body>
+    <div class="setup-area">
+        <div>
+            <label class="btn">
+                <input type="file" id="imageInput" multiple accept="image/*">
+                📷 写真選択
+            </label>
+        </div>
+        <div id="connControls" style="display:flex; gap:5px; align-items:center;">
+            <button class="btn btn-green" id="createRoomBtn">部屋を作る</button>
+            <button class="btn btn-orange" id="joinRoomBtn">参加する</button>
+        </div>
+        <div id="roomStatus" class="room-info">未接続</div>
+    </div>
+
+    <div class="game-board">
+        <div class="field-zone enemy-field" id="enemyFieldZone">
+            <div class="field-label" id="enemyLabel">相手の場（手札: 0枚 / 山札: 0枚）</div>
+        </div>
+        <div class="center-bar">
+            <div class="status-group">
+                <span>山札: <b id="deckCountText">0</b></span>
+                <button class="draw-btn" id="drawBtn">ドロー！</button>
+            </div>
+            <div class="status-group">
+                <span>墓地: <b id="graveCount">0</b></span>
+                <div class="mini-card" id="graveyardCard"></div>
+            </div>
+        </div>
+        <div class="field-zone" id="myFieldZone">
+            <div class="field-label">自分の場（タップで横向き / 長押しで拡大）</div>
+        </div>
+    </div>
+
+    <div class="hand-zone-container">
+        <div class="hand-title">手札（タップで場に出す / 長押しで拡大）</div>
+        <div class="hand-zone" id="handZone"></div>
+    </div>
+
+    <div id="zoomModal" onclick="this.style.display='none'">
+        <img id="zoomImg" src="">
+        <p>画面をタップして閉じる</p>
+    </div>
+
+    <script>
+        let deck = [];
+        let hand = [];
+        let myField = [];
+        let graveyard = [];
+        let enemyField = [];
+        let enemyHandCount = 0;
+        let enemyDeckCount = 0;
+        let peer = null;
+        let conn = null;
+        const PREFIX = "my-photo-tcg-2026-";
+
+        const imageInput = document.getElementById('imageInput');
+        const deckCountText = document.getElementById('deckCountText');
+        const drawBtn = document.getElementById('drawBtn');
+        const handZone = document.getElementById('handZone');
+        const myFieldZone = document.getElementById('myFieldZone');
+        const enemyFieldZone = document.getElementById('enemyFieldZone');
+        const graveyardCard = document.getElementById('graveyardCard');
+        const graveCount = document.getElementById('graveCount');
+        const roomStatus = document.getElementById('roomStatus');
+        const createRoomBtn = document.getElementById('createRoomBtn');
+        const joinRoomBtn = document.getElementById('joinRoomBtn');
+
+        createRoomBtn.addEventListener('click', () => {
+            const roomCode = Math.floor(1000 + Math.random() * 9000);
+            createRoomBtn.disabled = true;
+            joinRoomBtn.disabled = true;
+            roomStatus.textContent = "準備中...";
+
+            peer = new Peer(PREFIX + roomCode);
+            peer.on('open', () => {
+                roomStatus.textContent = `部屋ID: ${roomCode} (相手待ち)`;
+            });
+            peer.on('connection', (connection) => {
+                conn = connection;
+                setupConnection();
+            });
+            peer.on('error', () => {
+                alert("通信エラーが発生しました。再読み込みしてください。");
+            });
+        });
+
+        joinRoomBtn.addEventListener('click', () => {
+            const code = prompt("相手の画面に表示されている4桁の数字を入力してください");
+            if (!code) return;
+            createRoomBtn.disabled = true;
+            joinRoomBtn.disabled = true;
+            roomStatus.textContent = "接続中...";
+
+            peer = new Peer();
+            peer.on('open', () => {
+                conn = peer.connect(PREFIX + code.trim());
+                setupConnection();
+            });
+        });
+
+        function setupConnection() {
+            conn.on('open', () => {
+                roomStatus.textContent = "🟢 対戦中！";
+                roomStatus.style.color = "#2ecc71";
+                syncState();
+            });
+            conn.on('data', (data) => {
+                if (data.type === 'SYNC') {
+                    enemyField = data.field;
+                    enemyHandCount = data.handCount;
+                    enemyDeckCount = data.deckCount;
+updateUI();
+}
+});
+conn.on('close', () => {
+roomStatus.textContent = "🔴 切断されました";
+roomStatus.style.color = "#e74c3c";
+});
+}
+function syncState() {
+if (conn && conn.open) {
+conn.send({
+type: 'SYNC',
+field: myField,
+handCount: hand.length,
+deckCount: deck.length
+});
+}
+}
+imageInput.addEventListener('change', async (e) => {
+const files = Array.from(e.target.files);
+if (files.length === 0) return;
+deck = []; hand = []; myField = []; graveyard = [];
+roomStatus.textContent = "画像処理中...";
+for (const file of files) {
+const compressedDataUrl = await compressImage(file, 300, 0.7);
+deck.push({
+id: Date.now() + Math.random(),
+src: compressedDataUrl,
+tapped: false
+});
+}
+roomStatus.textContent = conn && conn.open ? "🟢 対戦中！" : "準備完了！";
+updateUI();
+syncState();
+alert(${files.length}枚のカードを山札にセットしました！);
+});
+function compressImage(file, maxWidth, quality) {
+return new Promise((resolve) => {
+const reader = new FileReader();
+reader.onload = (event) => {
+const img = new Image();
+img.onload = () => {
+const canvas = document.createElement('canvas');
+const scale = maxWidth / img.width;
+canvas.width = maxWidth;
+canvas.height = img.height * scale;
+const ctx = canvas.getContext('2d');
+ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+resolve(canvas.toDataURL('image/jpeg', quality));
+};
+img.src = event.target.result;
+};
+reader.readAsDataURL(file);
+});
+}
+drawBtn.addEventListener('click', () => {
+if (deck.length === 0) {
+alert('山札がありません！');
+return;
+}
+const randomIndex = Math.floor(Math.random() * deck.length);
+const drawnCard = deck.splice(randomIndex, 1)[0];
+hand.push(drawnCard);
+updateUI();
+syncState();
+});
+function playCard(cardId) {
+const index = hand.findIndex(c => c.id === cardId);
+if (index !== -1) {
+const card = hand.splice(index, 1)[0];
+card.tapped = false;
+myField.push(card);
+updateUI();
+syncState();
+}
+}
+function toggleTap(cardId) {
+const card = myField.find(c => c.id === cardId);
+if (card) {
+card.tapped = !card.tapped;
+updateUI();
+syncState();
+}
+}
+function sendToGraveyard(cardId) {
+const index = myField.findIndex(c => c.id === cardId);
+if (index !== -1) {
+const card = myField.splice(index, 1)[0];
+graveyard.push(card);
+updateUI();
+syncState();
+}
+}
+function updateUI() {
+deckCountText.textContent = deck.length;
+graveCount.textContent = graveyard.length;
+handZone.innerHTML = '';
+hand.forEach(card => {
+const cardEl = createCardElement(card, () => playCard(card.id));
+handZone.appendChild(cardEl);
+});
+myFieldZone.innerHTML = '自分の場（タップで横向き / 長押しで拡大）';
+myField.forEach(card => {
+const cardEl = createCardElement(card, () => toggleTap(card.id));
+if (card.tapped) cardEl.classList.add('tapped');
+const dmgBtn = document.createElement('button');
+dmgBtn.className = 'damage-btn';
+dmgBtn.innerHTML = '💥';
+dmgBtn.addEventListener('click', (e) => {
+e.stopPropagation();
+sendToGraveyard(card.id);
+});
+cardEl.appendChild(dmgBtn);
+myFieldZone.appendChild(cardEl);
+});
+enemyFieldZone.innerHTML = <div class="field-label">相手の場（手札: ${enemyHandCount}枚 / 山札: ${enemyDeckCount}枚）</div>;
+enemyField.forEach(card => {
+const cardEl = createCardElement(card, () => showZoom(card.src));
+if (card.tapped) cardEl.classList.add('tapped');
+enemyFieldZone.appendChild(cardEl);
+});
+if (graveyard.length > 0) {
+graveyardCard.style.backgroundImage = url(${graveyard[graveyard.length - 1].src});
+} else {
+graveyardCard.style.backgroundImage = 'none';
+}
+}
+function createCardElement(card, onClickAction) {
+const div = document.createElement('div');
+div.className = 'card';
+div.style.backgroundImage = url(${card.src});
+let pressTimer;
+let isLongPress = false;
+div.addEventListener('touchstart', () => {
+isLongPress = false;
+pressTimer = setTimeout(() => {
+isLongPress = true;
+showZoom(card.src);
+}, 450);
+}, { passive: true });
+div.addEventListener('touchend', () => clearTimeout(pressTimer));
+div.addEventListener('touchmove', () => clearTimeout(pressTimer));
+div.addEventListener('click', () => {
+if (!isLongPress && onClickAction) onClickAction();
+});
+return div;
+}
+function showZoom(src) {
+document.getElementById('zoomImg').src = src;
+document.getElementById('zoomModal').style.display = 'flex';
+}
