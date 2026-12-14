@@ -153,12 +153,53 @@
         }
         .center-bar {
             display: flex;
+            flex-direction: column;
+            gap: 5px;
+            background: rgba(0, 0, 0, 0.45);
+            padding: 6px 10px;
+            border-radius: 10px;
+            font-size: 12px;
+        }
+        .hp-bar-row {
+            display: flex;
             justify-content: space-between;
             align-items: center;
-            background: rgba(0, 0, 0, 0.35);
-            padding: 6px 12px;
-            border-radius: 10px;
-            font-size: 13px;
+            gap: 8px;
+            padding-bottom: 4px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+        }
+        .hp-box {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            background: rgba(255, 255, 255, 0.08);
+            padding: 3px 8px;
+            border-radius: 6px;
+            font-weight: bold;
+        }
+        .hp-box.my-hp { border-left: 3px solid #2ecc71; }
+        .hp-box.enemy-hp { border-left: 3px solid #e74c3c; }
+        .hp-val {
+            font-size: 15px;
+            font-family: monospace;
+            color: #f1c40f;
+        }
+        .hp-val.danger { color: #ff7675; }
+        .hp-mini-btn {
+            background: rgba(255,255,255,0.18);
+            color: white;
+            border: none;
+            border-radius: 4px;
+            padding: 2px 6px;
+            font-size: 11px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .hp-mini-btn:active { transform: scale(0.92); }
+        .deck-bar-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
         }
         .status-group {
             display: flex;
@@ -260,7 +301,7 @@
             font-size: 14px;
         }
         /* 部屋参加用カスタムモーダル（prompt代わり） */
-        #joinModal {
+        #joinModal, #attackModal {
             display: none;
             position: fixed;
             top: 0; left: 0; width: 100%; height: 100%;
@@ -274,9 +315,9 @@
             background: #2f3640;
             border: 1px solid rgba(255,255,255,0.2);
             border-radius: 12px;
-            padding: 20px;
+            padding: 18px;
             width: 100%;
-            max-width: 300px;
+            max-width: 310px;
             text-align: center;
         }
         .modal-box h3 {
@@ -290,9 +331,29 @@
             text-align: center;
             border-radius: 6px;
             border: none;
-            margin-bottom: 14px;
-            letter-spacing: 4px;
+            margin-bottom: 12px;
+            letter-spacing: 2px;
             font-weight: bold;
+        }
+        .quick-dmg-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px;
+            margin-bottom: 12px;
+        }
+        .quick-dmg-btn {
+            background: #34495e;
+            color: #f1c40f;
+            border: 1px solid rgba(241, 196, 15, 0.4);
+            padding: 7px 4px;
+            border-radius: 6px;
+            font-weight: bold;
+            font-size: 12px;
+            cursor: pointer;
+        }
+        .quick-dmg-btn:active {
+            background: #f1c40f;
+            color: #222;
         }
         .modal-actions {
             display: flex;
@@ -330,13 +391,30 @@
 
         <!-- 中央ステータスバー -->
         <div class="center-bar">
-            <div class="status-group">
-                <span>山札: <b id="deckCountText">0</b>枚</span>
-                <button class="draw-btn" id="drawBtn">ドロー！</button>
+            <!-- HP表示バー -->
+            <div class="hp-bar-row">
+                <div class="hp-box my-hp">
+                    <span>自分HP</span>
+                    <span class="hp-val" id="myHpText">10000</span>
+                    <button class="hp-mini-btn" id="myHpMinusBtn" title="自分HP -500">-500</button>
+                    <button class="hp-mini-btn" id="myHpPlusBtn" title="自分HP +500">+500</button>
+                </div>
+                <button class="hp-mini-btn" id="resetHpBtn" title="お互いのHPを10000に戻す">🔄HP</button>
+                <div class="hp-box enemy-hp">
+                    <span>相手HP</span>
+                    <span class="hp-val" id="enemyHpText">10000</span>
+                </div>
             </div>
-            <div class="status-group">
-                <span>墓地: <b id="graveCount">0</b>枚</span>
-                <div class="mini-card" id="graveyardCard" title="墓地の一番上のカード"></div>
+            <!-- 山札・ドロー・墓地バー -->
+            <div class="deck-bar-row">
+                <div class="status-group">
+                    <span>山札: <b id="deckCountText">0</b>枚</span>
+                    <button class="draw-btn" id="drawBtn">ドロー！</button>
+                </div>
+                <div class="status-group">
+                    <span>墓地: <b id="graveCount">0</b>枚</span>
+                    <div class="mini-card" id="graveyardCard" title="墓地の一番上のカード"></div>
+                </div>
             </div>
         </div>
 
@@ -373,7 +451,30 @@
         </div>
     </div>
 
+    <!-- 攻撃ダメージ入力モーダル -->
+    <div id="attackModal">
+        <div class="modal-box">
+            <h3>⚔️ 攻撃ダメージを入力</h3>
+            <p style="font-size:12px; color:#bdc3c7; margin:0 0 10px 0;">相手のHP（残り <b id="modalEnemyHp">10000</b>）に与えるダメージ</p>
+            <input type="number" id="attackDamageInput" inputmode="numeric" placeholder="例: 1500" step="100">
+            <div class="quick-dmg-grid">
+                <button type="button" class="quick-dmg-btn" data-dmg="500">500</button>
+                <button type="button" class="quick-dmg-btn" data-dmg="1000">1000</button>
+                <button type="button" class="quick-dmg-btn" data-dmg="1500">1500</button>
+                <button type="button" class="quick-dmg-btn" data-dmg="2000">2000</button>
+                <button type="button" class="quick-dmg-btn" data-dmg="2500">2500</button>
+                <button type="button" class="quick-dmg-btn" data-dmg="3000">3000</button>
+            </div>
+            <div class="modal-actions" style="flex-wrap:wrap;">
+                <button class="btn" style="background:#7f8c8d;" id="cancelAttackBtn">やめる</button>
+                <button class="btn" style="background:#3498db;" id="tapOnlyBtn">横にするだけ(0)</button>
+                <button class="btn btn-orange" id="confirmAttackBtn">💥 攻撃！</button>
+            </div>
+        </div>
+    </div>
+
     <script>
+        const INITIAL_HP = 10000;
         let deck = [];
         let hand = [];
         let myField = [];
@@ -381,6 +482,10 @@
         let enemyField = [];
         let enemyHandCount = 0;
         let enemyDeckCount = 0;
+
+        let myHp = INITIAL_HP;
+        let enemyHp = INITIAL_HP;
+        let pendingAttackCardId = null;
 
         let peer = null;
         let conn = null;
@@ -404,6 +509,19 @@
         const roomCodeInput = document.getElementById('roomCodeInput');
         const cancelJoinBtn = document.getElementById('cancelJoinBtn');
         const confirmJoinBtn = document.getElementById('confirmJoinBtn');
+
+        const myHpText = document.getElementById('myHpText');
+        const enemyHpText = document.getElementById('enemyHpText');
+        const myHpMinusBtn = document.getElementById('myHpMinusBtn');
+        const myHpPlusBtn = document.getElementById('myHpPlusBtn');
+        const resetHpBtn = document.getElementById('resetHpBtn');
+
+        const attackModal = document.getElementById('attackModal');
+        const modalEnemyHp = document.getElementById('modalEnemyHp');
+        const attackDamageInput = document.getElementById('attackDamageInput');
+        const cancelAttackBtn = document.getElementById('cancelAttackBtn');
+        const tapOnlyBtn = document.getElementById('tapOnlyBtn');
+        const confirmAttackBtn = document.getElementById('confirmAttackBtn');
 
         // プレビュー(Canvas)などの制限環境かどうかを判定
         let isSimulatedMode = false;
@@ -536,7 +654,25 @@
                     enemyField = data.field || [];
                     enemyHandCount = data.handCount || 0;
                     enemyDeckCount = data.deckCount || 0;
+                    if (typeof data.myHp === 'number') {
+                        enemyHp = data.myHp;
+                    }
                     updateUI();
+                } else if (data.type === 'ATTACK') {
+                    const dmg = Number(data.damage) || 0;
+                    myHp = Math.max(0, myHp - dmg);
+                    updateUI();
+                    syncState();
+                    if (myHp === 0) {
+                        showToast(`💥 ${dmg}ダメージ！自分のHPが0になりました…`, true);
+                    } else {
+                        showToast(`⚔️ 相手の攻撃！${dmg}ダメージを受けた！`, true);
+                    }
+                } else if (data.type === 'RESET_HP') {
+                    myHp = INITIAL_HP;
+                    enemyHp = INITIAL_HP;
+                    updateUI();
+                    showToast("お互いのHPが10000にリセットされました");
                 }
             });
             conn.on('close', () => {
@@ -552,9 +688,77 @@
                     type: 'SYNC',
                     field: myField,
                     handCount: hand.length,
-                    deckCount: deck.length
+                    deckCount: deck.length,
+                    myHp: myHp
                 });
             }
+        }
+
+        // 自分HPの手動微調整ボタン
+        myHpMinusBtn.addEventListener('click', () => {
+            myHp = Math.max(0, myHp - 500);
+            updateUI();
+            syncState();
+        });
+        myHpPlusBtn.addEventListener('click', () => {
+            myHp += 500;
+            updateUI();
+            syncState();
+        });
+        resetHpBtn.addEventListener('click', () => {
+            myHp = INITIAL_HP;
+            enemyHp = INITIAL_HP;
+            updateUI();
+            if (conn && conn.open) {
+                conn.send({ type: 'RESET_HP' });
+            }
+            showToast("HPを10000にリセットしました！");
+        });
+
+        // クイックダメージボタン
+        document.querySelectorAll('.quick-dmg-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                attackDamageInput.value = btn.getAttribute('data-dmg');
+            });
+        });
+
+        cancelAttackBtn.addEventListener('click', () => {
+            pendingAttackCardId = null;
+            attackModal.style.display = 'none';
+        });
+
+        tapOnlyBtn.addEventListener('click', () => {
+            executeTapAndAttack(0);
+        });
+
+        confirmAttackBtn.addEventListener('click', () => {
+            const val = parseInt(attackDamageInput.value, 10);
+            const dmg = isNaN(val) || val < 0 ? 0 : val;
+            executeTapAndAttack(dmg);
+        });
+
+        function executeTapAndAttack(dmg) {
+            if (!pendingAttackCardId) return;
+            const card = myField.find(c => c.id === pendingAttackCardId);
+            if (card) {
+                card.tapped = true;
+            }
+            pendingAttackCardId = null;
+            attackModal.style.display = 'none';
+
+            if (dmg > 0) {
+                enemyHp = Math.max(0, enemyHp - dmg);
+                if (conn && conn.open) {
+                    conn.send({ type: 'ATTACK', damage: dmg });
+                }
+                if (enemyHp === 0) {
+                    showToast(`🏆 ${dmg}ダメージ！相手のHPを0にして勝利！`);
+                } else {
+                    showToast(`⚔️ 相手に ${dmg} ダメージを与えた！`);
+                }
+            }
+            updateUI();
+            syncState();
         }
 
         // 写真からデッキ生成
@@ -685,8 +889,18 @@
 
         function toggleTap(cardId) {
             const card = myField.find(c => c.id === cardId);
-            if (card) {
-                card.tapped = !card.tapped;
+            if (!card) return;
+
+            if (!card.tapped) {
+                // 縦向き→横向き（攻撃）にする時はダメージ入力モーダルを開く
+                pendingAttackCardId = cardId;
+                modalEnemyHp.textContent = enemyHp;
+                attackDamageInput.value = '';
+                attackModal.style.display = 'flex';
+                setTimeout(() => attackDamageInput.focus(), 50);
+            } else {
+                // すでに横向きなら縦向きに戻す
+                card.tapped = false;
                 updateUI();
                 syncState();
             }
@@ -706,6 +920,12 @@
             deckCountText.textContent = deck.length;
             graveCount.textContent = graveyard.length;
             handCountText.textContent = `${hand.length}枚`;
+
+            // HP表示更新
+            myHpText.textContent = myHp;
+            enemyHpText.textContent = enemyHp;
+            myHpText.classList.toggle('danger', myHp <= 2000);
+            enemyHpText.classList.toggle('danger', enemyHp <= 2000);
 
             // 手札描画
             handZone.innerHTML = '';
